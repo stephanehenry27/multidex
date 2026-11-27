@@ -1,0 +1,244 @@
+openapi: 3.0.3
+info:
+  title: API PersoDex
+  version: 1.0.0
+  description: Spécification des endpoints API REST pour l'application PersoDex.
+servers:
+  - url: http://localhost:3080/api
+    description: Serveur local Docker / Dev
+paths:
+  /profiles:
+    get:
+      summary: Liste tous les profils utilisateurs locaux
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Profile'
+    post:
+      summary: Créer un nouveau profil utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  example: Stéphane
+                pinCode:
+                  type: string
+                  pattern: '^\d{4}$'
+                  example: "1234"
+      responses:
+        '201':
+          description: Créé avec succès
+
+  /profiles/{profileId}/auth:
+    post:
+      summary: Vérifier le code PIN d'un profil protégé
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - pinCode
+              properties:
+                pinCode:
+                  type: string
+                  example: "1234"
+      responses:
+        '200':
+          description: Authentification réussie
+
+  /profiles/{profileId}/pokedexes:
+    get:
+      summary: Liste les Dex d'un profil
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Succès
+    post:
+      summary: Créer un nouveau Dex pour un profil
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - modelCode
+              properties:
+                name:
+                  type: string
+                modelCode:
+                  type: string
+                isShiny:
+                  type: boolean
+                includeRegional:
+                  type: boolean
+      responses:
+        '201':
+          description: Dex créé
+
+  /pokedexes/{dexId}:
+    get:
+      summary: Récupérer les détails d'un Dex, ses boîtes et slots avec progression
+      parameters:
+        - name: dexId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [all, captured, missing]
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Données récupérées
+
+  /pokedexes/{dexId}/slots/{slotId}/toggle:
+    post:
+      summary: Basculer l'état de capture d'un slot (RG-03)
+      parameters:
+        - name: dexId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: slotId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: État basculé
+
+  /pokedexes/{dexId}/box/{boxNumber}/batch-toggle:
+    post:
+      summary: Action de masse sur une boîte PC (Tout cocher / Réinitialiser) (RG-05)
+      parameters:
+        - name: dexId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: boxNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - action
+              properties:
+                action:
+                  type: string
+                  enum: [fill_missing, reset_box]
+      responses:
+        '200':
+          description: Action appliquée
+
+  /pokedexes/{dexId}/export/json:
+    get:
+      summary: Export JSON complet (RG-08)
+      parameters:
+        - name: dexId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Fichier JSON
+
+  /pokedexes/{dexId}/export/csv:
+    get:
+      summary: Export CSV des manquants (RG-08, QO-05)
+      parameters:
+        - name: dexId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Fichier CSV
+
+  /pokedexes/import:
+    post:
+      summary: Import et fusion d'une sauvegarde JSON (RG-08, QO-03)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Import réussi
+
+components:
+  schemas:
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        hasPin:
+          type: boolean
+    UserPokedex:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        modelCode:
+          type: string
