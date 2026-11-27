@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  persodex:
+    build: .
+    container_name: multidex-persodex
+    ports:
+      - "3080:3080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DATABASE_URL=/app/data/persodex.db
+    restart: unless-stopped
