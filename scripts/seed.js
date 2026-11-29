@@ -1,8 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
-const { drizzle } = require('drizzle-orm/better-sqlite3');
-const { sqliteTable, text, integer } = require('drizzle-orm/sqlite-core');
 
 const POKEAPI_BASE = 'https://pokeapi.co/api/v2';
 
@@ -12,29 +10,30 @@ if (!fs.existsSync(dataDir)) {
 }
 
 const dbPath = process.env.DATABASE_URL || path.join(dataDir, 'persodex.db');
-const sqlite = new Database(dbPath);
-sqlite.pragma('foreign_keys = ON');
+const db = new Database(dbPath);
+db.pragma('foreign_keys = ON');
 
-const pokemonSpecies = sqliteTable('pokemon_species', {
-  id: integer('id').primaryKey(),
-  nationalNumber: text('national_number').notNull(),
-  nameFr: text('name_fr').notNull(),
-  nameEn: text('name_en').notNull(),
-  generation: integer('generation').notNull(),
-  types: text('types').notNull(),
-  isRegional: integer('is_regional', { mode: 'boolean' }).notNull().default(false),
-});
+db.exec(`
+  CREATE TABLE IF NOT EXISTS pokemon_species (
+    id INTEGER PRIMARY KEY,
+    national_number TEXT NOT NULL,
+    name_fr TEXT NOT NULL,
+    name_en TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    types TEXT NOT NULL,
+    is_regional BOOLEAN NOT NULL DEFAULT 0
+  );
 
-const pokemonForms = sqliteTable('pokemon_forms', {
-  id: text('id').primaryKey(),
-  speciesId: integer('species_id').notNull(),
-  formName: text('form_name').notNull(),
-  spriteNormalPath: text('sprite_normal_path').notNull(),
-  spriteShinyPath: text('sprite_shiny_path').notNull(),
-  isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
-});
-
-const db = drizzle(sqlite, { schema: { pokemonSpecies, pokemonForms } });
+  CREATE TABLE IF NOT EXISTS pokemon_forms (
+    id TEXT PRIMARY KEY,
+    species_id INTEGER NOT NULL,
+    form_name TEXT NOT NULL,
+    sprite_normal_path TEXT NOT NULL,
+    sprite_shiny_path TEXT NOT NULL,
+    is_default BOOLEAN NOT NULL DEFAULT 1,
+    FOREIGN KEY (species_id) REFERENCES pokemon_species(id)
+  );
+`);
 
 async function fetchJSON(url) {
   const res = await fetch(url);
@@ -61,6 +60,20 @@ async function seed() {
   fs.mkdirSync(spritesDir, { recursive: true });
   fs.mkdirSync(shinySpritesDir, { recursive: true });
 
+  const insertSpecies = db.prepare(`
+    INSERT INTO pokemon_species (id, national_number, name_fr, name_en, generation, types, is_regional)
+    VALUES (@id, @nationalNumber, @nameFr, @nameEn, @generation, @types, @isRegional)
+    ON CONFLICT(id) DO UPDATE SET
+      name_fr = excluded.name_fr,
+      name_en = excluded.name_en,
+      types = excluded.types;
+  `);
+
+  const insertForm = db.prepare(`
+    INSERT OR IGNORE INTO pokemon_forms (id, species_id, form_name, sprite_normal_path, sprite_shiny_path, is_default)
+    VALUES (@id, @speciesId, @formName, @spriteNormalPath, @spriteShinyPath, @isDefault);
+  `);
+
   for (let i = 1; i <= 1025; i++) {
     try {
       const speciesData = await fetchJSON(`${POKEAPI_BASE}/pokemon-species/${i}`);
@@ -76,18 +89,15 @@ async function seed() {
 
       const types = pokemonData.types.map(t => t.type.name);
 
-      db.insert(pokemonSpecies).values({
+      insertSpecies.run({
         id: i,
         nationalNumber,
         nameFr,
         nameEn,
         generation: genId,
         types: JSON.stringify(types),
-        isRegional: false,
-      }).onConflictDoUpdate({
-        target: pokemonSpecies.id,
-        set: { nameFr, nameEn, types: JSON.stringify(types) }
-      }).run();
+        isRegional: 0,
+      });
 
       const spriteNormalUrl = pokemonData.sprites.front_default;
       const spriteShinyUrl = pokemonData.sprites.front_shiny;
@@ -98,14 +108,14 @@ async function seed() {
       if (spriteNormalUrl) await downloadImage(spriteNormalUrl, path.resolve(process.cwd(), normalPath));
       if (spriteShinyUrl) await downloadImage(spriteShinyUrl, path.resolve(process.cwd(), shinyPath));
 
-      db.insert(pokemonForms).values({
+      insertForm.run({
         id: `${i}-default`,
         speciesId: i,
         formName: 'Normal',
         spriteNormalPath: normalPath,
         spriteShinyPath: shinyPath,
-        isDefault: true,
-      }).onConflictDoNothing().run();
+        isDefault: 1,
+      });
 
       if (i % 50 === 0 || i === 1025) {
         console.log(`[Seed] Progression : ${i} / 1025 Pokémon traités.`);
@@ -119,6 +129,6 @@ async function seed() {
 }
 
 seed().catch((err) => {
-  console.error('Erreur fatale lors du seed:', err);
+  console.error('Error fatal lors du seed:', err);
   process.exit(1);
 });
