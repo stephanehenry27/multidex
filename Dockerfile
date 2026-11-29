@@ -1,5 +1,9 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
+
+# Installation des outils de compilation natifs pour better-sqlite3 (python3, make, g++)
+RUN apk add --no-cache python3 make g++
+
 COPY package*.json ./
 RUN npm ci
 COPY . .

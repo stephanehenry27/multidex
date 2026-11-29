@@ -4,6 +4,8 @@ import * as schema from '../../drizzle/schema';
 import fs from 'fs';
 import path from 'path';
 
+export * from '../../drizzle/schema';
+
 const dataDir = path.resolve(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
