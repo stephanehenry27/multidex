@@ -3,6 +3,8 @@ import { db, userPokedexes, pokedexSlots, pokemonSpecies } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: Request, { params }: { params: { profileId: string } }) {
   try {
     const { profileId } = params;

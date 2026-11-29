@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db, profiles } from '@/lib/db';
 import crypto from 'crypto';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const allProfiles = db.select().from(profiles).all();

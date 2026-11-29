@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db, pokedexSlots } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request: Request, { params }: { params: { dexId: string; slotId: string } }) {
   try {
     const { slotId } = params;

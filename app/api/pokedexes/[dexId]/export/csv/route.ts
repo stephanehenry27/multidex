@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db, userPokedexes, pokedexSlots, pokemonSpecies } from '@/lib/db';
 import { eq, and } from 'drizzle-orm';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: Request, { params }: { params: { dexId: string } }) {
   try {
     const { dexId } = params;

@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { profiles } from '../../../../../drizzle/schema';
+import { db, profiles } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request, { params }: { params: { profileId: string } }) {
   try {
