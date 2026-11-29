@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { userPokedexes, pokedexSlots, pokemonSpecies } from '../../../../../drizzle/schema';
+import { db, userPokedexes, pokedexSlots, pokemonSpecies } from '@/lib/db';
 import { eq, and } from 'drizzle-orm';
 
 export async function GET(request: Request, { params }: { params: { dexId: string } }) {

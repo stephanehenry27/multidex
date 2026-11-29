@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { profiles, userPokedexes, pokedexSlots, pokemonSpecies } from '../../../../../drizzle/schema';
+import { db, userPokedexes, pokedexSlots, pokemonSpecies } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
 
@@ -35,7 +34,6 @@ export async function POST(request: Request, { params }: { params: { profileId: 
       updatedAt: now,
     }).run();
 
-    // Génération des slots (boîtes de 30) pour le Dex national (1 à 1025)
     const speciesList = db.select().from(pokemonSpecies).all();
     let boxNumber = 1;
     let slotIndex = 0;

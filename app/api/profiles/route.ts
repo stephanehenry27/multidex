@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { profiles } from '../../../../drizzle/schema';
-import { eq } from 'drizzle-orm';
+import { db, profiles } from '@/lib/db';
 import crypto from 'crypto';
 
 export async function GET() {

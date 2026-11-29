@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { pokedexSlots } from '../../../../drizzle/schema';
+import { db, pokedexSlots } from '@/lib/db';
 import { eq, and } from 'drizzle-orm';
 
 export async function POST(request: Request, { params }: { params: { dexId: string; boxNumber: string } }) {
@@ -8,7 +7,7 @@ export async function POST(request: Request, { params }: { params: { dexId: stri
     const { dexId, boxNumber } = params;
     const boxNum = parseInt(boxNumber, 10);
     const body = await request.json();
-    const { action } = body; // 'fill_missing' ou 'reset_box'
+    const { action } = body;
 
     const slotsInBox = db.select().from(pokedexSlots)
       .where(and(eq(pokedexSlots.userPokedexId, dexId), eq(pokedexSlots.boxNumber, boxNum)))
