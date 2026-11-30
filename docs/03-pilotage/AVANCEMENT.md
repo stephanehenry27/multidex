@@ -1,15 +1,13 @@
 # Avancement du Projet
 
 ## Phase Actuelle
-- **Phase** : `REALISATION`
-- **Statut** : `EN_COURS`
-- **Lot en cours** : `LOT-06` (Interface Utilisateur Frontend - Grille 6x5, Profils, Filtres, Tiroir Détail)
-- **Branche** : `feat/lot-06-interface-utilisateur`
+- **Phase** : `MAINTENANCE`
+- **Statut** : `TERMINE`
+- **Version Actuelle** : `v0.7.0` (Clôture LOT-06 : Interface Utilisateur Frontend complète)
 
 ## Lots Réalisés / Planifiés
 - **Lots 1 à 5** : `VALIDE` (`v0.1.0` à `v0.5.0` + correctif v0.5.1).
-- **Lot 6 (Interface UI)** : `EN_COURS` sur la branche `feat/lot-06-interface-utilisateur`.
+- **Lot 6 (Interface UI Frontend)** : `VALIDE` (`v0.7.0`). Implémentation complète de l'écran d'accueil profils/PIN, tableau de bord collections, grille des boîtes PC 6x5 avec interactions de capture optimistes, filtres, recherche et export/import.
 
 ## Historique des Validations QA & Reviewer
-- Lots 1 à 5 : `VALIDE`.
-- Lot 6 : En cours de développement.
+- Lot 6 : `VALIDE` (`v0.7.0`).
