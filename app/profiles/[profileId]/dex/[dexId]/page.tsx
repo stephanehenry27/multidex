@@ -334,7 +334,7 @@ export default function DexGridPage() {
                       <div className="w-16 h-16 my-1 flex items-center justify-center relative">
                         {spriteUrl ? (
                           <img
-                            src={`/${spriteUrl}`}
+                            src={spriteUrl.startsWith('http') ? spriteUrl : `/${spriteUrl}`}
                             alt={slot.nameFr}
                             className={`max-h-full max-w-full object-contain transition-transform group-hover:scale-110 ${
                               !slot.isCaptured ? 'grayscale opacity-50 group-hover:opacity-80 group-hover:grayscale-0' : ''

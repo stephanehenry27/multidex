@@ -41,24 +41,8 @@ async function fetchJSON(url) {
   return res.json();
 }
 
-async function downloadImage(url, destPath) {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return false;
-    const buffer = await res.arrayBuffer();
-    fs.writeFileSync(destPath, Buffer.from(buffer));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function seed() {
-  console.log('Démarrage du seeding PokéAPI (1025 Pokémon)...');
-  const spritesDir = path.resolve(process.cwd(), 'data', 'sprites', 'normal');
-  const shinySpritesDir = path.resolve(process.cwd(), 'data', 'sprites', 'shiny');
-  fs.mkdirSync(spritesDir, { recursive: true });
-  fs.mkdirSync(shinySpritesDir, { recursive: true });
+  console.log('Démarrage du seeding PokéAPI optimisé (1025 Pokémon)...');
 
   const insertSpecies = db.prepare(`
     INSERT INTO pokemon_species (id, national_number, name_fr, name_en, generation, types, is_regional)
@@ -73,6 +57,16 @@ async function seed() {
     INSERT OR IGNORE INTO pokemon_forms (id, species_id, form_name, sprite_normal_path, sprite_shiny_path, is_default)
     VALUES (@id, @speciesId, @formName, @spriteNormalPath, @spriteShinyPath, @isDefault);
   `);
+
+  const insertMany = db.transaction((items) => {
+    for (const item of items) {
+      insertSpecies.run(item.species);
+      insertForm.run(item.form);
+    }
+  });
+
+  const batchSize = 50;
+  let batch = [];
 
   for (let i = 1; i <= 1025; i++) {
     try {
@@ -89,43 +83,40 @@ async function seed() {
 
       const types = pokemonData.types.map(t => t.type.name);
 
-      insertSpecies.run({
-        id: i,
-        nationalNumber,
-        nameFr,
-        nameEn,
-        generation: genId,
-        types: JSON.stringify(types),
-        isRegional: 0,
+      const spriteNormalPath = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${i}.png`;
+      const spriteShinyPath = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${i}.png`;
+
+      batch.push({
+        species: {
+          id: i,
+          nationalNumber,
+          nameFr,
+          nameEn,
+          generation: genId,
+          types: JSON.stringify(types),
+          isRegional: 0,
+        },
+        form: {
+          id: `${i}-default`,
+          speciesId: i,
+          formName: 'Normal',
+          spriteNormalPath,
+          spriteShinyPath,
+          isDefault: 1,
+        }
       });
 
-      const spriteNormalUrl = pokemonData.sprites.front_default;
-      const spriteShinyUrl = pokemonData.sprites.front_shiny;
-
-      const normalPath = path.join('data', 'sprites', 'normal', `${i}.png`);
-      const shinyPath = path.join('data', 'sprites', 'shiny', `${i}.png`);
-
-      if (spriteNormalUrl) await downloadImage(spriteNormalUrl, path.resolve(process.cwd(), normalPath));
-      if (spriteShinyUrl) await downloadImage(spriteShinyUrl, path.resolve(process.cwd(), shinyPath));
-
-      insertForm.run({
-        id: `${i}-default`,
-        speciesId: i,
-        formName: 'Normal',
-        spriteNormalPath: normalPath,
-        spriteShinyPath: shinyPath,
-        isDefault: 1,
-      });
-
-      if (i % 50 === 0 || i === 1025) {
+      if (batch.length >= batchSize || i === 1025) {
+        insertMany(batch);
+        batch = [];
         console.log(`[Seed] Progression : ${i} / 1025 Pokémon traités.`);
       }
     } catch (err) {
-      console.error(`Erreur lors du traitement du Pokémon #${i}:`, err);
+      console.error(`Erreur lors du traitement du Pokémon #${i}:`, err.message);
     }
   }
 
-  console.log('Seeding PokéAPI terminé avec succès !');
+  console.log('Seeding PokéAPI terminé avec succès sans erreur de segmentation !');
 }
 
 seed().catch((err) => {
