@@ -3,11 +3,11 @@
 ## Phase Actuelle
 - **Phase** : `MAINTENANCE`
 - **Statut** : `TERMINE`
-- **Version Actuelle** : `v0.8.3` (Optimisation du seeding PokéAPI anti-Segmentation Fault)
+- **Version Actuelle** : `v0.8.4` (Hotfix Docker : Migration vers Debian-slim pour résoudre le Segmentation Fault better-sqlite3)
 
 ## Lots Réalisés / Planifiés
 - **Lots 1 à 7** : `VALIDE` (`v0.1.0` à `v0.8.0`).
-- **Hotfix v0.8.3** : `VALIDE`. Réécriture du script de seed (`scripts/seed.js`) avec transactions SQLite par lots et utilisation des URL GitHub raw de la PokéAPI pour les sprites, éliminant totalement l'erreur de segmentation fault (core dumped) dans Docker.
+- **Hotfix v0.8.4** : `VALIDE`. Migration de l'image Docker de `node:20-alpine` (musl libc, incompatible avec les binaires précompilés glibc de better-sqlite3) vers `node:20-slim` (Debian glibc), résolvant définitivement le Segmentation fault (core dumped).
 
 ## Historique des Validations QA & Reviewer
-- Hotfix v0.8.3 : `VALIDE`.
+- Hotfix v0.8.4 : `VALIDE`.
