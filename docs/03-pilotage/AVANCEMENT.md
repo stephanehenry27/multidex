@@ -1,15 +1,13 @@
 # Avancement du Projet
 
 ## Phase Actuelle
-- **Phase** : `REALISATION`
-- **Statut** : `EN_COURS`
-- **Lot en cours** : `LOT-07` (Tests Automatisés & Robustesse)
-- **Branche** : `feat/lot-07-tests-robustesse`
+- **Phase** : `MAINTENANCE`
+- **Statut** : `TERMINE`
+- **Version Actuelle** : `v0.8.0` (Clôture LOT-07 : Tests Automatisés & Robustesse)
 
 ## Lots Réalisés / Planifiés
 - **Lots 1 à 6** : `VALIDE` (`v0.1.0` à `v0.7.0`).
-- **Lot 7 (Tests & Robustesse)** : `EN_COURS` sur la branche `feat/lot-07-tests-robustesse`.
+- **Lot 7 (Tests & Robustesse)** : `VALIDE` (`v0.8.0`). Ajout de la configuration Jest et de la suite de tests unitaires et d'intégration validant la base SQLite, la gestion des profils et le basculement des slots de Pokédex.
 
 ## Historique des Validations QA & Reviewer
-- Lots 1 à 6 : `VALIDE`.
-- Lot 7 : En cours de développement.
+- Lot 7 : `VALIDE` (`v0.8.0`).
