@@ -42,7 +42,7 @@ async function fetchJSON(url) {
 }
 
 async function seed() {
-  console.log('Démarrage du seeding PokéAPI optimisé (1025 Pokémon)...');
+  console.log('Démarrage du seeding PokéAPI ultra-robuste (1025 Pokémon)...');
 
   const insertSpecies = db.prepare(`
     INSERT INTO pokemon_species (id, national_number, name_fr, name_en, generation, types, is_regional)
@@ -60,8 +60,12 @@ async function seed() {
 
   const insertMany = db.transaction((items) => {
     for (const item of items) {
-      insertSpecies.run(item.species);
-      insertForm.run(item.form);
+      try {
+        insertSpecies.run(item.species);
+        insertForm.run(item.form);
+      } catch (err) {
+        console.error(`[DB Error in transaction] Species ID ${item.species?.id}:`, err.message);
+      }
     }
   });
 
@@ -70,38 +74,43 @@ async function seed() {
 
   for (let i = 1; i <= 1025; i++) {
     try {
-      const speciesData = await fetchJSON(`${POKEAPI_BASE}/pokemon-species/${i}`);
-      const pokemonData = await fetchJSON(`${POKEAPI_BASE}/pokemon/${i}`);
+      const speciesData = await fetchJSON(`${POKEAPI_BASE}/pokemon-species/${i}`).catch(() => null);
+      const pokemonData = await fetchJSON(`${POKEAPI_BASE}/pokemon/${i}`).catch(() => null);
 
-      const nameFrObj = speciesData.names.find(n => n.language.name === 'fr');
-      const nameFr = nameFrObj ? nameFrObj.name : pokemonData.name;
-      const nameEn = pokemonData.name;
+      if (!pokemonData) {
+        console.warn(`[Seed] Avertissement : Données introuvables pour le Pokémon #${i}`);
+        continue;
+      }
+
+      const nameFrObj = speciesData && speciesData.names ? speciesData.names.find(n => n.language.name === 'fr') : null;
+      const nameFr = (nameFrObj ? nameFrObj.name : null) || pokemonData.name || `Pokemon ${i}`;
+      const nameEn = pokemonData.name || `Pokemon ${i}`;
 
       const nationalNumber = `#${String(i).padStart(4, '0')}`;
-      const generationUrl = speciesData.generation.url;
-      const genId = parseInt(generationUrl.split('/').filter(Boolean).pop() || '1');
+      const generationUrl = speciesData && speciesData.generation && speciesData.generation.url ? speciesData.generation.url : '';
+      const genId = generationUrl ? parseInt(generationUrl.split('/').filter(Boolean).pop() || '1') : 1;
 
-      const types = pokemonData.types.map(t => t.type.name);
+      const types = pokemonData.types ? pokemonData.types.map(t => t.type.name) : ['normal'];
 
-      const spriteNormalPath = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${i}.png`;
-      const spriteShinyPath = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${i}.png`;
+      const spriteNormalPath = (pokemonData.sprites && pokemonData.sprites.front_default) || `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${i}.png`;
+      const spriteShinyPath = (pokemonData.sprites && pokemonData.sprites.front_shiny) || `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${i}.png`;
 
       batch.push({
         species: {
-          id: i,
-          nationalNumber,
-          nameFr,
-          nameEn,
-          generation: genId,
+          id: Number(i),
+          nationalNumber: String(nationalNumber),
+          nameFr: String(nameFr),
+          nameEn: String(nameEn),
+          generation: Number(genId),
           types: JSON.stringify(types),
           isRegional: 0,
         },
         form: {
           id: `${i}-default`,
-          speciesId: i,
+          speciesId: Number(i),
           formName: 'Normal',
-          spriteNormalPath,
-          spriteShinyPath,
+          spriteNormalPath: String(spriteNormalPath),
+          spriteShinyPath: String(spriteShinyPath),
           isDefault: 1,
         }
       });
@@ -116,10 +125,10 @@ async function seed() {
     }
   }
 
-  console.log('Seeding PokéAPI terminé avec succès sans erreur de segmentation !');
+  console.log('Seeding PokéAPI terminé avec succès sans segmentation fault !');
 }
 
 seed().catch((err) => {
-  console.error('Error fatal lors du seed:', err);
+  console.error('Erreur fatale lors du seed:', err);
   process.exit(1);
 });
