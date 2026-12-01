@@ -4,18 +4,26 @@ const Database = require('better-sqlite3');
 
 const POKEAPI_BASE = 'https://pokeapi.co/api/v2';
 
-console.log('[DEBUG] Initialisation du dossier data...');
 const dataDir = path.resolve(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
-const dbPath = process.env.DATABASE_URL || path.join(dataDir, 'persodex.db');
-console.log(`[DEBUG] Ouverture de la base SQLite à : ${dbPath}`);
-const db = new Database(dbPath);
-db.pragma('foreign_keys = ON');
+const finalDbPath = process.env.DATABASE_URL || path.join(dataDir, 'persodex.db');
+// Utilisation d'un fichier temporaire dans /tmp (système de fichiers natif ext4 du conteneur)
+// pour éviter tout problème de mmap/verrouillage sur les volumes montés de l'hôte (Docker volumes / CIFS / OneDrive).
+const tempDbPath = path.resolve('/tmp', 'persodex_seed.db');
 
-console.log('[DEBUG] Création des tables si inexistantes...');
+if (fs.existsSync(tempDbPath)) {
+  fs.unlinkSync(tempDbPath);
+}
+
+console.log(`[DEBUG] Ouverture de la base temporaire SQLite à : ${tempDbPath}`);
+const db = new Database(tempDbPath);
+db.pragma('foreign_keys = ON');
+db.pragma('mmap_size = 0'); // Désactivation de mmap pour éviter les crashs natifs sur certains FS
+
+console.log('[DEBUG] Création des tables dans la base temporaire...');
 db.exec(`
   CREATE TABLE IF NOT EXISTS pokemon_species (
     id INTEGER PRIMARY KEY,
@@ -39,19 +47,16 @@ db.exec(`
 `);
 
 async function fetchJSON(url) {
-  console.log(`[DEBUG] Fetching URL: ${url}`);
   const res = await fetch(url);
-  console.log(`[DEBUG] Response status ${res.status} for ${url}`);
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`Erreur HTTP ${res.status} pour ${url} - Body: ${text.slice(0, 100)}`);
   }
-  const json = await res.json();
-  return json;
+  return res.json();
 }
 
 async function seed() {
-  console.log('Démarrage du seeding PokéAPI avec logs ultra-détaillés (1025 Pokémon)...');
+  console.log('Démarrage du seeding PokéAPI sécurisé (/tmp)...');
 
   const insertSpecies = db.prepare(`
     INSERT INTO pokemon_species (id, national_number, name_fr, name_en, generation, types, is_regional)
@@ -69,37 +74,20 @@ async function seed() {
 
   const insertMany = db.transaction((items) => {
     for (const item of items) {
-      try {
-        console.log(`[DEBUG DB] Insertion species ID ${item.species.id} (${item.species.nameFr})`);
-        insertSpecies.run(item.species);
-        insertForm.run(item.form);
-      } catch (err) {
-        console.error(`[DB Error in transaction] Species ID ${item.species?.id}:`, err.message, err.stack);
-      }
+      insertSpecies.run(item.species);
+      insertForm.run(item.form);
     }
   });
 
-  const batchSize = 10; // Réduit à 10 pour limiter la charge mémoire et isoler les erreurs
+  const batchSize = 50;
   let batch = [];
 
   for (let i = 1; i <= 1025; i++) {
     try {
-      console.log(`\n[DEBUG] --- Traitement Pokémon #${i} ---`);
-      const mem = process.memoryUsage();
-      console.log(`[DEBUG Memory] RSS: ${Math.round(mem.rss / 1024 / 1024)}MB, HeapUsed: ${Math.round(mem.heapUsed / 1024 / 1024)}MB`);
-
-      const speciesData = await fetchJSON(`${POKEAPI_BASE}/pokemon-species/${i}`).catch((err) => {
-        console.warn(`[DEBUG] Échec fetch species #${i}:`, err.message);
-        return null;
-      });
-
-      const pokemonData = await fetchJSON(`${POKEAPI_BASE}/pokemon/${i}`).catch((err) => {
-        console.warn(`[DEBUG] Échec fetch pokemon #${i}:`, err.message);
-        return null;
-      });
+      const speciesData = await fetchJSON(`${POKEAPI_BASE}/pokemon-species/${i}`).catch(() => null);
+      const pokemonData = await fetchJSON(`${POKEAPI_BASE}/pokemon/${i}`).catch(() => null);
 
       if (!pokemonData) {
-        console.warn(`[DEBUG] Pokémon #${i} ignoré (données indisponibles).`);
         continue;
       }
 
@@ -137,17 +125,22 @@ async function seed() {
       });
 
       if (batch.length >= batchSize || i === 1025) {
-        console.log(`[DEBUG] Exécution de la transaction pour un batch de ${batch.length} éléments...`);
         insertMany(batch);
         batch = [];
         console.log(`[Seed] Progression : ${i} / 1025 Pokémon traités.`);
       }
     } catch (err) {
-      console.error(`[FATAL LOOP ERROR] Pokémon #${i}:`, err.message, err.stack);
+      console.error(`Erreur lors du traitement du Pokémon #${i}:`, err.message);
     }
   }
 
-  console.log('Seeding PokéAPI terminé avec succès !');
+  // Fermeture de la base temporaire
+  db.close();
+
+  // Copie du fichier final vers le volume monté
+  console.log(`[DEBUG] Copie de la base de /tmp vers ${finalDbPath}...`);
+  fs.copyFileSync(tempDbPath, finalDbPath);
+  console.log('Seeding PokéAPI terminé avec succès et base copiée !');
 }
 
 seed().catch((err) => {
